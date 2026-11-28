@@ -449,81 +449,97 @@ cleanup:
 
 static ssize_t encode_generic(hat_buff_t *buff, module_state_t *module_state,
                               PyObject *refs, PyObject *t, PyObject *value) {
-    int result;
-
-    t = resolve_ref(module_state, refs, t);
-    if (!t)
+    if (Py_EnterRecursiveCall(" in sbs encode"))
         return -1;
 
-    if (is_type(t, module_state->common_NoneType))
-        return encode_none();
+    ssize_t result;
 
-    if (is_type(t, module_state->common_BooleanType))
-        return encode_boolean(buff, value);
+    t = resolve_ref(module_state, refs, t);
+    if (!t) {
+        result = -1;
 
-    if (is_type(t, module_state->common_IntegerType))
-        return encode_integer(buff, value);
+    } else if (is_type(t, module_state->common_NoneType)) {
+        result = encode_none();
 
-    if (is_type(t, module_state->common_FloatType))
-        return encode_float(buff, value);
+    } else if (is_type(t, module_state->common_BooleanType)) {
+        result = encode_boolean(buff, value);
 
-    if (is_type(t, module_state->common_StringType))
-        return encode_string(buff, value);
+    } else if (is_type(t, module_state->common_IntegerType)) {
+        result = encode_integer(buff, value);
 
-    if (is_type(t, module_state->common_BytesType))
-        return encode_bytes(buff, value);
+    } else if (is_type(t, module_state->common_FloatType)) {
+        result = encode_float(buff, value);
 
-    if (is_type(t, module_state->common_ArrayType))
-        return encode_array(buff, module_state, refs, t, value);
+    } else if (is_type(t, module_state->common_StringType)) {
+        result = encode_string(buff, value);
 
-    if (is_type(t, module_state->common_RecordType))
-        return encode_record(buff, module_state, refs, t, value);
+    } else if (is_type(t, module_state->common_BytesType)) {
+        result = encode_bytes(buff, value);
 
-    if (is_type(t, module_state->common_ChoiceType))
-        return encode_choice(buff, module_state, refs, t, value);
+    } else if (is_type(t, module_state->common_ArrayType)) {
+        result = encode_array(buff, module_state, refs, t, value);
 
-    PyErr_SetNone(PyExc_ValueError);
-    return -1;
+    } else if (is_type(t, module_state->common_RecordType)) {
+        result = encode_record(buff, module_state, refs, t, value);
+
+    } else if (is_type(t, module_state->common_ChoiceType)) {
+        result = encode_choice(buff, module_state, refs, t, value);
+
+    } else {
+        PyErr_SetNone(PyExc_ValueError);
+        result = -1;
+    }
+
+    Py_LeaveRecursiveCall();
+    return result;
 }
 
 
 static PyObject *decode_generic(hat_buff_t *buff, module_state_t *module_state,
                                 PyObject *refs, PyObject *t) {
-    int result;
-
-    t = resolve_ref(module_state, refs, t);
-    if (!t)
+    if (Py_EnterRecursiveCall(" in sbs decode"))
         return NULL;
 
-    if (is_type(t, module_state->common_NoneType))
-        return decode_none();
+    PyObject *result;
 
-    if (is_type(t, module_state->common_BooleanType))
-        return decode_boolean(buff);
+    t = resolve_ref(module_state, refs, t);
+    if (!t) {
+        result = NULL;
 
-    if (is_type(t, module_state->common_IntegerType))
-        return decode_integer(buff);
+    } else if (is_type(t, module_state->common_NoneType)) {
+        result = decode_none();
 
-    if (is_type(t, module_state->common_FloatType))
-        return decode_float(buff);
+    } else if (is_type(t, module_state->common_BooleanType)) {
+        result = decode_boolean(buff);
 
-    if (is_type(t, module_state->common_StringType))
-        return decode_string(buff);
+    } else if (is_type(t, module_state->common_IntegerType)) {
+        result = decode_integer(buff);
 
-    if (is_type(t, module_state->common_BytesType))
-        return decode_bytes(buff);
+    } else if (is_type(t, module_state->common_FloatType)) {
+        result = decode_float(buff);
 
-    if (is_type(t, module_state->common_ArrayType))
-        return decode_array(buff, module_state, refs, t);
+    } else if (is_type(t, module_state->common_StringType)) {
+        result = decode_string(buff);
 
-    if (is_type(t, module_state->common_RecordType))
-        return decode_record(buff, module_state, refs, t);
+    } else if (is_type(t, module_state->common_BytesType)) {
+        result = decode_bytes(buff);
 
-    if (is_type(t, module_state->common_ChoiceType))
-        return decode_choice(buff, module_state, refs, t);
+    } else if (is_type(t, module_state->common_ArrayType)) {
+        result = decode_array(buff, module_state, refs, t);
 
-    PyErr_SetNone(PyExc_ValueError);
-    return NULL;
+    } else if (is_type(t, module_state->common_RecordType)) {
+        result = decode_record(buff, module_state, refs, t);
+
+    } else if (is_type(t, module_state->common_ChoiceType)) {
+        result = decode_choice(buff, module_state, refs, t);
+
+    } else {
+        PyErr_SetNone(PyExc_ValueError);
+        result = NULL;
+    }
+
+    Py_LeaveRecursiveCall();
+    return result;
 }
 
 
