@@ -618,8 +618,10 @@ static PyObject *decode(PyObject *self, PyObject *args) {
     if (!PyArg_ParseTuple(args, "OOO", &refs, &t, &data))
         return NULL;
 
-    if (!PyMemoryView_Check(data))
+    if (!PyMemoryView_Check(data)) {
+        PyErr_SetString(PyExc_TypeError, "data must be memoryview");
         return NULL;
+    }
 
     void *buff_data;
     Py_ssize_t buff_size;
