@@ -56,6 +56,9 @@ static ssize_t encode_none() { return 0; }
 
 static ssize_t encode_boolean(hat_buff_t *buff, PyObject *value) {
     int v = PyObject_IsTrue(value);
+    if (v < 0)
+        return -1;
+
     return hat_sbs_encode_boolean(buff, v);
 }
 
@@ -64,6 +67,7 @@ static ssize_t encode_integer(hat_buff_t *buff, PyObject *value) {
     long long v = PyLong_AsLongLong(value);
     if (v == -1 && PyErr_Occurred())
         return -1;
+
     return hat_sbs_encode_integer(buff, v);
 }
 
@@ -72,6 +76,7 @@ static ssize_t encode_float(hat_buff_t *buff, PyObject *value) {
     double v = PyFloat_AsDouble(value);
     if (v == -1.0 && PyErr_Occurred())
         return -1;
+
     return hat_sbs_encode_float(buff, v);
 }
 
@@ -91,6 +96,7 @@ static ssize_t encode_bytes(hat_buff_t *buff, PyObject *value) {
     Py_ssize_t v_len;
     if (PyBytes_AsStringAndSize(value, &v, &v_len) == -1)
         return -1;
+
     return hat_sbs_encode_bytes(buff, (uint8_t *)v, v_len);
 }
 
@@ -276,24 +282,33 @@ static PyObject *decode_none() {
 
 static PyObject *decode_boolean(hat_buff_t *buff) {
     bool value;
-    if (hat_sbs_decode_boolean(buff, &value))
+    if (hat_sbs_decode_boolean(buff, &value)) {
+        PyErr_SetString(PyExc_Exception, "error decoding boolean");
         return NULL;
+    }
+
     return PyBool_FromLong(value);
 }
 
 
 static PyObject *decode_integer(hat_buff_t *buff) {
     int64_t value;
-    if (hat_sbs_decode_integer(buff, &value))
+    if (hat_sbs_decode_integer(buff, &value)) {
+        PyErr_SetString(PyExc_Exception, "error decoding integer");
         return NULL;
+    }
+
     return PyLong_FromLongLong(value);
 }
 
 
 static PyObject *decode_float(hat_buff_t *buff) {
     double value;
-    if (hat_sbs_decode_float(buff, &value))
+    if (hat_sbs_decode_float(buff, &value)) {
+        PyErr_SetString(PyExc_Exception, "error decoding float");
         return NULL;
+    }
+
     return PyFloat_FromDouble(value);
 }
 
@@ -301,8 +316,11 @@ static PyObject *decode_float(hat_buff_t *buff) {
 static PyObject *decode_string(hat_buff_t *buff) {
     uint8_t *value;
     size_t value_len;
-    if (hat_sbs_decode_string(buff, &value, &value_len))
+    if (hat_sbs_decode_string(buff, &value, &value_len)) {
+        PyErr_SetString(PyExc_Exception, "error decoding string");
         return NULL;
+    }
+
     return PyUnicode_DecodeUTF8((const char *)value, value_len, NULL);
 }
 
@@ -310,8 +328,11 @@ static PyObject *decode_string(hat_buff_t *buff) {
 static PyObject *decode_bytes(hat_buff_t *buff) {
     uint8_t *value;
     size_t value_len;
-    if (hat_sbs_decode_bytes(buff, &value, &value_len))
+    if (hat_sbs_decode_bytes(buff, &value, &value_len)) {
+        PyErr_SetString(PyExc_Exception, "error decoding bytes");
         return NULL;
+    }
+
     return PyBytes_FromStringAndSize((const char *)value, value_len);
 }
 
@@ -319,8 +340,10 @@ static PyObject *decode_bytes(hat_buff_t *buff) {
 static PyObject *decode_array(hat_buff_t *buff, module_state_t *module_state,
                               PyObject *refs, PyObject *t) {
     size_t len;
-    if (hat_sbs_decode_array_header(buff, &len))
+    if (hat_sbs_decode_array_header(buff, &len)) {
+        PyErr_SetString(PyExc_Exception, "error decoding array header");
         return NULL;
+    }
 
     PyObject *item_type = PyObject_GetAttrString(t, "t");
     if (!item_type)
@@ -406,8 +429,10 @@ static PyObject *decode_choice(hat_buff_t *buff, module_state_t *module_state,
     }
 
     size_t id;
-    if (hat_sbs_decode_choice_header(buff, &id))
+    if (hat_sbs_decode_choice_header(buff, &id)) {
+        PyErr_SetString(PyExc_Exception, "error decoding choice header");
         return NULL;
+    }
 
     PyObject *entry_name_type = PyList_GetItem(t_entries, id);
     if (!entry_name_type)
