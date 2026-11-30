@@ -1,6 +1,6 @@
 [project]
 name = "hat-sbs"
-version = "0.7.7"
+version = "0.7.8"
 description = "Hat simple binary serializer"
 readme = "README.rst"
 requires-python = ">=3.10"
@@ -15,9 +15,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "http://hat-open.com"
+Homepage = "https://hat-open.com"
 Repository = "https://github.com/hat-open/hat-sbs.git"
-Documentation = "http://hat-sbs.hat-open.com"
+Documentation = "https://hat-sbs.hat-open.com"
 
 [dependency-groups]
 run = [

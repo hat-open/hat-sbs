@@ -37,11 +37,11 @@ class ArrayType(typing.NamedTuple):
 
 
 class RecordType(typing.NamedTuple):
-    entries: list[typing.Tuple[str, 'Type']]
+    entries: list[tuple[str, 'Type']]
 
 
 class ChoiceType(typing.NamedTuple):
-    entries: list[typing.Tuple[str, 'Type']]
+    entries: list[tuple[str, 'Type']]
 
 
 Type: typing.TypeAlias = (Ref |
@@ -56,6 +56,6 @@ Type: typing.TypeAlias = (Ref |
                           ChoiceType)
 
 Data: typing.TypeAlias = (None | bool | int | float | str | util.Bytes |
-                          typing.List['Data'] |
-                          typing.Dict[str, 'Data'] |
-                          typing.Tuple[str, 'Data'])
+                          list['Data'] |
+                          dict[str, 'Data'] |
+                          tuple[str, 'Data'])

@@ -105,14 +105,18 @@ static ssize_t encode_array(hat_buff_t *buff, module_state_t *module_state,
                             PyObject *refs, PyObject *t, PyObject *value) {
     size_t init_buff_pos = (buff ? buff->pos : 0);
 
+    if (!PyList_Check(value)) {
+        PyErr_SetString(PyExc_TypeError, "invalid array type");
+        return -1;
+    }
+
     Py_ssize_t len = PyList_Size(value);
     if (len < 0)
         return -1;
 
-    PyObject *item_type = PyObject_GetAttrString(t, "t");
+    PyObject *item_type = PyTuple_GetItem(t, 0);
     if (!item_type)
         return -1;
-    Py_DECREF(item_type);
 
     size_t result = hat_sbs_encode_array_header(buff, len);
 
@@ -149,10 +153,14 @@ static ssize_t encode_record(hat_buff_t *buff, module_state_t *module_state,
                              PyObject *refs, PyObject *t, PyObject *value) {
     size_t init_buff_pos = (buff ? buff->pos : 0);
 
-    PyObject *t_entries = PyObject_GetAttrString(t, "entries");
+    if (!PyDict_Check(value)) {
+        PyErr_SetString(PyExc_TypeError, "invalid record type");
+        return -1;
+    }
+
+    PyObject *t_entries = PyTuple_GetItem(t, 0);
     if (!t_entries)
         return -1;
-    Py_DECREF(t_entries);
 
     Py_ssize_t size = PyList_Size(t_entries);
     if (size < 0)
@@ -176,8 +184,10 @@ static ssize_t encode_record(hat_buff_t *buff, module_state_t *module_state,
             return -1;
         }
 
-        PyObject *entry = PyDict_GetItem(value, entry_name);
+        PyObject *entry = PyDict_GetItemWithError(value, entry_name);
         if (!entry) {
+            if (!PyErr_Occurred())
+                PyErr_SetObject(PyExc_KeyError, entry_name);
             if (buff)
                 buff->pos = init_buff_pos;
             return -1;
@@ -206,10 +216,9 @@ static ssize_t encode_record(hat_buff_t *buff, module_state_t *module_state,
 
 static ssize_t encode_choice(hat_buff_t *buff, module_state_t *module_state,
                              PyObject *refs, PyObject *t, PyObject *value) {
-    PyObject *t_entries = PyObject_GetAttrString(t, "entries");
+    PyObject *t_entries = PyTuple_GetItem(t, 0);
     if (!t_entries)
         return -1;
-    Py_DECREF(t_entries);
 
     Py_ssize_t size = PyList_Size(t_entries);
     if (size < 0)
@@ -217,6 +226,11 @@ static ssize_t encode_choice(hat_buff_t *buff, module_state_t *module_state,
 
     if (!size)
         return 0;
+
+    if (!PyTuple_Check(value)) {
+        PyErr_SetString(PyExc_TypeError, "invalid choice type");
+        return -1;
+    }
 
     PyObject *entry_name = PyTuple_GetItem(value, 0);
     if (!entry_name)
@@ -248,8 +262,10 @@ static ssize_t encode_choice(hat_buff_t *buff, module_state_t *module_state,
             return -1;
         break;
     }
-    if (!entry_type)
+    if (!entry_type) {
+        PyErr_SetString(PyExc_Exception, "invalid entry name");
         return -1;
+    }
 
     size_t init_buff_pos = (buff ? buff->pos : 0);
 
@@ -345,10 +361,9 @@ static PyObject *decode_array(hat_buff_t *buff, module_state_t *module_state,
         return NULL;
     }
 
-    PyObject *item_type = PyObject_GetAttrString(t, "t");
+    PyObject *item_type = PyTuple_GetItem(t, 0);
     if (!item_type)
         return NULL;
-    Py_DECREF(item_type);
 
     PyObject *result = PyList_New(len);
     for (size_t i = 0; result && i < len; ++i) {
@@ -367,10 +382,9 @@ static PyObject *decode_array(hat_buff_t *buff, module_state_t *module_state,
 
 static PyObject *decode_record(hat_buff_t *buff, module_state_t *module_state,
                                PyObject *refs, PyObject *t) {
-    PyObject *t_entries = PyObject_GetAttrString(t, "entries");
+    PyObject *t_entries = PyTuple_GetItem(t, 0);
     if (!t_entries)
         return NULL;
-    Py_DECREF(t_entries);
 
     Py_ssize_t size = PyList_Size(t_entries);
     if (size < 0)
@@ -414,10 +428,9 @@ static PyObject *decode_record(hat_buff_t *buff, module_state_t *module_state,
 
 static PyObject *decode_choice(hat_buff_t *buff, module_state_t *module_state,
                                PyObject *refs, PyObject *t) {
-    PyObject *t_entries = PyObject_GetAttrString(t, "entries");
+    PyObject *t_entries = PyTuple_GetItem(t, 0);
     if (!t_entries)
         return NULL;
-    Py_DECREF(t_entries);
 
     Py_ssize_t size = PyList_Size(t_entries);
     if (size < 0)
@@ -599,6 +612,10 @@ static PyObject *encode(PyObject *self, PyObject *args) {
     ssize_t result = encode_generic(&buff, module_state, refs, t, value);
     if (result || hat_buff_available(&buff)) {
         Py_DECREF(data);
+
+        if (!PyErr_Occurred())
+            PyErr_SetString(PyExc_Exception, "encode error");
+
         return NULL;
     }
 

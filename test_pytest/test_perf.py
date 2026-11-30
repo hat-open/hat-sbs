@@ -24,15 +24,14 @@ def test_event_encoding_duration(duration, serializer, event_count,
     events = [
         hat.event.common.event_to_sbs(
             hat.event.common.Event(
-                event_id=hat.event.common.EventId(
+                id=hat.event.common.EventId(
                     server=1,
                     session=1,
                     instance=i+1),
-                event_type=('some', 'event', 'type', str(i)),
+                type=('some', 'event', 'type', str(i)),
                 timestamp=hat.event.common.now(),
                 source_timestamp=None,
-                payload=hat.event.common.EventPayload(
-                    type=hat.event.common.EventPayloadType.JSON,
+                payload=hat.event.common.EventPayloadJson(
                     data={f'key{j}': f'value{j}' for j in range(10)})))
         for i in range(event_count)]
 

@@ -7,8 +7,8 @@ import hat.peg
 class AstType(typing.NamedTuple):
     module: str | None
     name: str
-    entries: typing.List['AstEntry']
-    args: typing.List['AstType']
+    entries: list['AstEntry']
+    args: list['AstType']
 
 
 class AstEntry(typing.NamedTuple):

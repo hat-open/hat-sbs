@@ -150,10 +150,7 @@ int hat_sbs_decode_string(hat_buff_t *buff, uint8_t **value,
     if (hat_sbs_decode_integer(buff, &size))
         return HAT_SBS_ERROR;
 
-    if (size < 0)
-        return HAT_SBS_ERROR;
-
-    if (hat_buff_available(buff) < size) {
+    if (size < 0 || hat_buff_available(buff) < size) {
         buff->pos = pos;
         return HAT_SBS_ERROR;
     }

@@ -7,9 +7,11 @@ from hat.sbs.serializer import common
 class PySerializer(common.Serializer):
     """Serializer implementation in Python"""
 
+    @staticmethod
     def encode(refs, t, value):
         return bytes(_encode_generic(refs, t, value))
 
+    @staticmethod
     def decode(refs, t, data):
         value, _ = _decode_generic(refs, t, memoryview(data))
         return value
@@ -162,6 +164,8 @@ def _encode_Array(refs, t, value):
 
 def _decode_Array(refs, t, data):
     count, data = _decode_Integer(data)
+    if count < 0:
+        raise ValueError('invalid array header')
 
     ret = collections.deque()
     for _ in range(count):
@@ -208,6 +212,9 @@ def _decode_Choice(refs, t, data):
         raise ValueError('empty entries')
 
     i, data = _decode_Integer(data)
+    if i < 0:
+        raise ValueError('invalid choice index')
+
     entry_name, entry_type = t.entries[i]
     value, data = _decode_generic(refs, entry_type, data)
     return (entry_name, value), data
