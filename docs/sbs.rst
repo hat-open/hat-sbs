@@ -182,7 +182,7 @@ PEG grammar
     # optional white-space
     OWS             <- (WS / Comment)*
 
-    Comment         <- '#' (!EOL .)* EOL
+    Comment         <- '#' (!EOL .)* (EOL / EOF)
     WS              <- ',' / ' ' / '\t' / EOL
     EOL             <- '\r\n' / '\n' / '\r'
     EOF             <- !.

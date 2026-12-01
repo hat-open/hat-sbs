@@ -1,13 +1,13 @@
 [project]
 name = "hat-sbs"
-version = "0.7.8"
+version = "0.7.9"
 description = "Hat simple binary serializer"
 readme = "README.rst"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 dependencies = [
     "hat-json ~=0.6.9",
-    "hat-peg ~=0.5.12",
+    "hat-peg ~=0.5.13",
     "hat-util ~=0.6.25",
 ]
 classifiers = [
@@ -22,7 +22,7 @@ Documentation = "https://hat-sbs.hat-open.com"
 [dependency-groups]
 run = [
     "hat-json ~=0.6.9",
-    "hat-peg ~=0.5.12",
+    "hat-peg ~=0.5.13",
     "hat-util ~=0.6.25",
 ]
 build = [
