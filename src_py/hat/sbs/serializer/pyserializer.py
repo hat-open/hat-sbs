@@ -1,5 +1,6 @@
-import collections
 import struct
+
+from hat import util
 
 from hat.sbs.serializer import common
 
@@ -8,179 +9,123 @@ class PySerializer(common.Serializer):
     """Serializer implementation in Python"""
 
     @staticmethod
-    def encode(refs, t, value):
-        return bytes(_encode_generic(refs, t, value))
+    def encode(refs: dict[common.Ref, common.Type],
+               t: common.Type,
+               value: common.Data
+               ) -> util.Bytes:
+        data = bytearray()
+        _encode_generic(data, refs, t, value)
+        return data
 
     @staticmethod
-    def decode(refs, t, data):
+    def decode(refs: dict[common.Ref, common.Type],
+               t: common.Type,
+               data: util.Bytes
+               ) -> common.Data:
         value, _ = _decode_generic(refs, t, memoryview(data))
         return value
 
 
-def _encode_generic(refs, t, value):
-    while isinstance(t, common.Ref) and t in refs:
+def _encode_generic(data, refs, t, value):
+    while type(t) is common.Ref:
         t = refs[t]
 
-    if isinstance(t, common.NoneType):
-        yield from _encode_None(value)
-
-    elif isinstance(t, common.BooleanType):
-        yield from _encode_Boolean(value)
-
-    elif isinstance(t, common.IntegerType):
-        yield from _encode_Integer(value)
-
-    elif isinstance(t, common.FloatType):
-        yield from _encode_Float(value)
-
-    elif isinstance(t, common.StringType):
-        yield from _encode_String(value)
-
-    elif isinstance(t, common.BytesType):
-        yield from _encode_Bytes(value)
-
-    elif isinstance(t, common.ArrayType):
-        yield from _encode_Array(refs, t, value)
-
-    elif isinstance(t, common.RecordType):
-        yield from _encode_Record(refs, t, value)
-
-    elif isinstance(t, common.ChoiceType):
-        yield from _encode_Choice(refs, t, value)
-
-    else:
-        raise ValueError()
+    _encoders[type(t)](data, refs, t, value)
 
 
 def _decode_generic(refs, t, data):
-    while isinstance(t, common.Ref) and t in refs:
+    while type(t) is common.Ref:
         t = refs[t]
 
-    if isinstance(t, common.NoneType):
-        return _decode_None(data)
-
-    if isinstance(t, common.BooleanType):
-        return _decode_Boolean(data)
-
-    if isinstance(t, common.IntegerType):
-        return _decode_Integer(data)
-
-    if isinstance(t, common.FloatType):
-        return _decode_Float(data)
-
-    if isinstance(t, common.StringType):
-        return _decode_String(data)
-
-    if isinstance(t, common.BytesType):
-        return _decode_Bytes(data)
-
-    if isinstance(t, common.ArrayType):
-        return _decode_Array(refs, t, data)
-
-    if isinstance(t, common.RecordType):
-        return _decode_Record(refs, t, data)
-
-    if isinstance(t, common.ChoiceType):
-        return _decode_Choice(refs, t, data)
-
-    raise ValueError()
+    return _decoders[type(t)](refs, t, data)
 
 
-def _encode_None(value):
-    yield from b''
+def _encode_None(data, refs, t, value):
+    pass
 
 
-def _decode_None(data):
+def _decode_None(refs, t, data):
     return None, data
 
 
-def _encode_Boolean(value):
-    yield 1 if value else 0
+def _encode_Boolean(data, refs, t, value):
+    data.append(1 if value else 0)
 
 
-def _decode_Boolean(data):
+def _decode_Boolean(refs, t, data):
     return bool(data[0]), data[1:]
 
 
-def _encode_Integer(value):
-    ret = collections.deque()
-    while True:
-        temp = value & 0x7F
-        if not ret:
-            temp |= 0x80
-        ret.appendleft(temp)
-        value = value >> 7
-        if value == 0 and not (temp & 0x40):
-            break
-        if value == -1 and (temp & 0x40):
-            break
-    yield from ret
+def _encode_Integer(data, refs, t, value):
+    _write_integer(data, value)
 
 
-def _decode_Integer(data):
-    ret = -1 if data[0] & 0x40 else 0
-    while True:
-        ret = (ret << 7) | (data[0] & 0x7F)
-        if data[0] & 0x80:
-            return ret, data[1:]
-        data = data[1:]
+def _decode_Integer(refs, t, data):
+    return _read_integer(data)
 
 
-def _encode_Float(value):
-    yield from struct.pack('>d', value)
+def _encode_Float(data, refs, t, value):
+    data.extend(struct.pack('>d', value))
 
 
-def _decode_Float(data):
+def _decode_Float(refs, t, data):
     return struct.unpack('>d', data[:8])[0], data[8:]
 
 
-def _encode_String(value):
+def _encode_String(data, refs, t, value):
     ret = value.encode('utf-8')
-    yield from _encode_Integer(len(ret))
-    yield from ret
+
+    _write_integer(data, len(ret))
+    data.extend(ret)
 
 
-def _decode_String(data):
-    bytes_len, data = _decode_Integer(data)
-    return str(data[:bytes_len], encoding='utf-8'), data[bytes_len:]
+def _decode_String(refs, t, data):
+    string_len, data = _read_integer(data)
+    if string_len < 0 or string_len > len(data):
+        raise ValueError('invalid string length')
+
+    return str(data[:string_len], encoding='utf-8'), data[string_len:]
 
 
-def _encode_Bytes(value):
-    yield from _encode_Integer(len(value))
-    yield from value
+def _encode_Bytes(data, refs, t, value):
+    _write_integer(data, len(value))
+    data.extend(value)
 
 
-def _decode_Bytes(data):
-    bytes_len, data = _decode_Integer(data)
-    return data[:bytes_len], data[bytes_len:]
+def _decode_Bytes(refs, t, data):
+    bytes_len, data = _read_integer(data)
+    if bytes_len < 0 or bytes_len > len(data):
+        raise ValueError('invalid bytes length')
+
+    return bytes(data[:bytes_len]), data[bytes_len:]
 
 
-def _encode_Array(refs, t, value):
-    yield from _encode_Integer(len(value))
+def _encode_Array(data, refs, t, value):
+    _write_integer(data, len(value))
 
     for i in value:
-        yield from _encode_generic(refs, t.t, i)
+        _encode_generic(data, refs, t.t, i)
 
 
 def _decode_Array(refs, t, data):
-    count, data = _decode_Integer(data)
+    count, data = _read_integer(data)
     if count < 0:
         raise ValueError('invalid array header')
 
-    ret = collections.deque()
+    ret = []
     for _ in range(count):
         i, data = _decode_generic(refs, t.t, data)
         ret.append(i)
 
-    return list(ret), data
+    return ret, data
 
 
-def _encode_Record(refs, t, value):
+def _encode_Record(data, refs, t, value):
     if not t.entries:
         raise ValueError('empty entries')
 
     for entry_name, entry_type in t.entries:
-        yield from _encode_generic(refs, entry_type, value[entry_name])
+        _encode_generic(data, refs, entry_type, value[entry_name])
 
 
 def _decode_Record(refs, t, data):
@@ -190,10 +135,11 @@ def _decode_Record(refs, t, data):
     ret = {}
     for entry_name, entry_type in t.entries:
         ret[entry_name], data = _decode_generic(refs, entry_type, data)
+
     return ret, data
 
 
-def _encode_Choice(refs, t, value):
+def _encode_Choice(data, refs, t, value):
     if not t.entries:
         raise ValueError('empty entries')
 
@@ -203,18 +149,63 @@ def _encode_Choice(refs, t, value):
     else:
         raise Exception('invalid entry name')
 
-    yield from _encode_Integer(i)
-    yield from _encode_generic(refs, entry_type, value[1])
+    _write_integer(data, i)
+    _encode_generic(data, refs, entry_type, value[1])
 
 
 def _decode_Choice(refs, t, data):
     if not t.entries:
         raise ValueError('empty entries')
 
-    i, data = _decode_Integer(data)
+    i, data = _read_integer(data)
     if i < 0:
         raise ValueError('invalid choice index')
 
     entry_name, entry_type = t.entries[i]
     value, data = _decode_generic(refs, entry_type, data)
     return (entry_name, value), data
+
+
+def _write_integer(data, value):
+    if -0x40 <= value < 0x40:
+        data.append((value & 0x7F) | 0x80)
+        return
+
+    size = ((value if value >= 0 else ~value).bit_length() + 7) // 7
+
+    for shift in range(7 * (size - 1), 0, -7):
+        data.append((value >> shift) & 0x7F)
+
+    data.append((value & 0x7F) | 0x80)
+
+
+def _read_integer(data):
+    ret = -1 if data[0] & 0x40 else 0
+
+    while True:
+        ret = (ret << 7) | (data[0] & 0x7F)
+        if data[0] & 0x80:
+            return ret, data[1:]
+
+        data = data[1:]
+
+
+_encoders = {common.NoneType: _encode_None,
+             common.BooleanType: _encode_Boolean,
+             common.IntegerType: _encode_Integer,
+             common.FloatType: _encode_Float,
+             common.StringType: _encode_String,
+             common.BytesType: _encode_Bytes,
+             common.ArrayType: _encode_Array,
+             common.RecordType: _encode_Record,
+             common.ChoiceType: _encode_Choice}
+
+_decoders = {common.NoneType: _decode_None,
+             common.BooleanType: _decode_Boolean,
+             common.IntegerType: _decode_Integer,
+             common.FloatType: _decode_Float,
+             common.StringType: _decode_String,
+             common.BytesType: _decode_Bytes,
+             common.ArrayType: _decode_Array,
+             common.RecordType: _decode_Record,
+             common.ChoiceType: _decode_Choice}

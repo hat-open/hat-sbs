@@ -245,3 +245,16 @@ def test_large_integer(value, serializer):
         decoded_value = repo.decode('Integer', encoded_value,
                                     serializer=serializer)
         assert value == decoded_value
+
+
+@pytest.mark.parametrize("serializer", serializers)
+@pytest.mark.parametrize("t, data", [
+    ('String', b'\x85abc'),
+    ('Bytes', b'\x85abc'),
+    ('String', b'\xffabc'),
+    ('Bytes', b'\xffabc'),
+])
+def test_invalid_bytes_and_string_length(serializer, t, data):
+    repo = sbs.Repository()
+    with pytest.raises(Exception):
+        repo.decode(t, data, serializer=serializer)

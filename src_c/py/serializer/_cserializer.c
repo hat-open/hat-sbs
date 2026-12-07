@@ -166,6 +166,11 @@ static ssize_t encode_record(hat_buff_t *buff, module_state_t *module_state,
     if (size < 0)
         return -1;
 
+    if (!size) {
+        PyErr_SetString(PyExc_ValueError, "empty entries");
+        return -1;
+    }
+
     size_t result = 0;
 
     for (size_t i = 0; i < size; ++i) {
@@ -224,8 +229,10 @@ static ssize_t encode_choice(hat_buff_t *buff, module_state_t *module_state,
     if (size < 0)
         return -1;
 
-    if (!size)
-        return 0;
+    if (!size) {
+        PyErr_SetString(PyExc_ValueError, "empty entries");
+        return -1;
+    }
 
     if (!PyTuple_Check(value)) {
         PyErr_SetString(PyExc_TypeError, "invalid choice type");
@@ -391,8 +398,8 @@ static PyObject *decode_record(hat_buff_t *buff, module_state_t *module_state,
         return NULL;
 
     if (!size) {
-        Py_INCREF(Py_None);
-        return Py_None;
+        PyErr_SetString(PyExc_ValueError, "empty entries");
+        return NULL;
     }
 
     PyObject *result = PyDict_New();
@@ -437,8 +444,8 @@ static PyObject *decode_choice(hat_buff_t *buff, module_state_t *module_state,
         return NULL;
 
     if (!size) {
-        Py_INCREF(Py_None);
-        return Py_None;
+        PyErr_SetString(PyExc_ValueError, "empty entries");
+        return NULL;
     }
 
     size_t id;
@@ -669,20 +676,20 @@ static int module_clear(PyObject *self) {
 }
 
 
-PyMethodDef module_methods[] = {{"encode", encode, METH_VARARGS, NULL},
-                                {"decode", decode, METH_VARARGS, NULL},
-                                {NULL, NULL, 0, NULL}};
+static PyMethodDef module_methods[] = {{"encode", encode, METH_VARARGS, NULL},
+                                       {"decode", decode, METH_VARARGS, NULL},
+                                       {NULL, NULL, 0, NULL}};
 
 
-struct PyModuleDef module_def = {PyModuleDef_HEAD_INIT,
-                                 "_cserializer",
-                                 NULL,
-                                 sizeof(module_state_t),
-                                 module_methods,
-                                 NULL,
-                                 NULL,
-                                 module_clear,
-                                 NULL};
+static struct PyModuleDef module_def = {PyModuleDef_HEAD_INIT,
+                                        "_cserializer",
+                                        NULL,
+                                        sizeof(module_state_t),
+                                        module_methods,
+                                        NULL,
+                                        NULL,
+                                        module_clear,
+                                        NULL};
 
 
 PyMODINIT_FUNC PyInit__cserializer() {

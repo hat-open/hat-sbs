@@ -1,7 +1,5 @@
 import typing
 
-from hat import util
-
 
 class Ref(typing.NamedTuple):
     module: str | None
@@ -55,7 +53,7 @@ Type: typing.TypeAlias = (Ref |
                           RecordType |
                           ChoiceType)
 
-Data: typing.TypeAlias = (None | bool | int | float | str | util.Bytes |
+Data: typing.TypeAlias = (None | bool | int | float | str | bytes |
                           list['Data'] |
                           dict[str, 'Data'] |
                           tuple[str, 'Data'])

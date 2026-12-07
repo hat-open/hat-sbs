@@ -12,7 +12,8 @@ command: |
         ln -sfT $pip_cache_src $pip_cache_dst
     fi
 
-    pip install -q -r requirements.pip.dev.txt
+    pip install -q --upgrade pip
+    pip install -q --upgrade --group dev
 
     doit check
     doit test

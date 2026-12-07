@@ -16,15 +16,17 @@ class Repository:
     Supported initialization arguments:
         * string containing sbs schema
         * file path to .sbs file
-        * path to direcory recursivly searched for .sbs files
+        * path to directory recursively searched for .sbs files
         * other repository
 
     """
 
     def __init__(self,
                  *args: typing.Union['Repository', pathlib.Path, str]):
-        self._modules = list(_parse_args(args))
-        self._refs = evaluator.evaluate_modules(self._modules)
+        self._modules = {}
+        self._refs = {}
+
+        self._add_modules(_parse_args(args))
 
     def encode(self,
                name: str | common.Ref,
@@ -52,10 +54,11 @@ class Repository:
         :meth:`Repository.from_json`.
 
         """
-        return [parser.module_to_json(module) for module in self._modules]
+        return [parser.module_to_json(module)
+                for module in self._modules.values()]
 
     @staticmethod
-    def from_json(data: pathlib.PurePath | json.Data) -> 'Repository':
+    def from_json(data: pathlib.Path | json.Data) -> 'Repository':
         """Create new repository from content exported as json serializable
         data.
 
@@ -63,25 +66,33 @@ class Repository:
         exported by using :meth:`Repository.to_json`.
 
         """
-        if isinstance(data, pathlib.PurePath):
+        if isinstance(data, pathlib.Path):
             data = json.decode_file(data)
 
         repo = Repository()
-        repo._modules = [parser.module_from_json(i) for i in data]
-        repo._refs = evaluator.evaluate_modules(repo._modules)
+        repo._add_modules(parser.module_from_json(i) for i in data)
+
         return repo
+
+    def _add_modules(self, modules):
+        for module in modules:
+            if module.name in self._modules:
+                raise Exception(f'duplicate module name {module.name}')
+
+            self._modules[module.name] = module
+
+        self._refs = evaluator.evaluate_modules(self._modules)
 
 
 def _parse_args(args):
     for arg in args:
-        if isinstance(arg, pathlib.PurePath):
-            paths = ([arg] if arg.suffix == '.sbs'
-                     else arg.rglob('*.sbs'))
-            for path in paths:
+        if isinstance(arg, pathlib.Path):
+            for path in ((i for i in arg.rglob('*.sbs') if i.is_file())
+                         if arg.is_dir() else [arg]):
                 yield parser.parse(path.read_text('utf-8'))
 
         elif isinstance(arg, Repository):
-            yield from arg._modules
+            yield from arg._modules.values()
 
         elif isinstance(arg, str):
             yield parser.parse(arg)

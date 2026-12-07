@@ -2,24 +2,6 @@
 #include <string.h>
 
 
-static inline bool is_little_endian() {
-    union {
-        uint16_t u;
-        uint8_t c[2];
-    } one = {1};
-    return one.c[0];
-}
-
-
-static void swap_endians(uint8_t *data, size_t data_len) {
-    for (size_t i = 0; i <= (data_len - 1) / 2; ++i) {
-        uint8_t temp = data[i];
-        data[i] = data[data_len - i - 1];
-        data[data_len - i - 1] = temp;
-    }
-}
-
-
 size_t hat_sbs_encode_boolean(hat_buff_t *buff, bool value) {
     if (!hat_buff_available(buff))
         return 1;
@@ -30,25 +12,23 @@ size_t hat_sbs_encode_boolean(hat_buff_t *buff, bool value) {
 }
 
 
-// TODO rewrite
 size_t hat_sbs_encode_integer(hat_buff_t *buff, int64_t value) {
-    size_t available = hat_buff_available(buff);
     size_t size = 1;
-    for (;;) {
-        if (size <= available)
-            buff->data[buff->pos + size - 1] =
-                (size == 1 ? 0x80 : 0x00) | (value & 0x7F);
-        bool sign = value & 0x40;
-        value >>= 7;
-        if ((value == 0 && !sign) || (value == -1 && sign))
-            break;
+    for (int64_t temp = value >> 6; temp != 0 && temp != -1; temp >>= 7)
         size += 1;
-    }
 
-    if (size > available)
+    if (hat_buff_available(buff) < size)
         return size;
 
-    swap_endians(buff->data + buff->pos, size);
+    uint8_t *data = buff->data + buff->pos;
+
+    for (size_t i = size; i > 0; --i) {
+        data[i - 1] = value & 0x7F;
+        value >>= 7;
+    }
+
+    data[size - 1] |= 0x80;
+
     buff->pos += size;
     return HAT_SBS_SUCCESS;
 }
@@ -58,9 +38,15 @@ size_t hat_sbs_encode_float(hat_buff_t *buff, double value) {
     if (hat_buff_available(buff) < 8)
         return 8;
 
-    memcpy(buff->data + buff->pos, &value, 8);
-    if (is_little_endian())
-        swap_endians(buff->data + buff->pos, 8);
+    uint8_t *data = buff->data + buff->pos;
+
+    uint64_t temp;
+    memcpy(&temp, &value, 8);
+
+    for (size_t i = 8; i > 0; --i) {
+        data[i - 1] = temp & 0xFF;
+        temp >>= 8;
+    }
 
     buff->pos += 8;
     return HAT_SBS_SUCCESS;
@@ -120,7 +106,7 @@ int hat_sbs_decode_integer(hat_buff_t *buff, int64_t *value) {
         if (temp < -((int64_t)1 << 56) || temp >= ((int64_t)1 << 56))
             return HAT_SBS_ERROR;
 
-        temp = (temp << 7) | (data[i] & 0x7F);
+        temp = (int64_t)(((uint64_t)temp << 7) | (data[i] & 0x7F));
     }
 
     *value = temp;
@@ -133,9 +119,13 @@ int hat_sbs_decode_float(hat_buff_t *buff, double *value) {
     if (hat_buff_available(buff) < 8)
         return HAT_SBS_ERROR;
 
-    memcpy(value, buff->data + buff->pos, 8);
-    if (is_little_endian())
-        swap_endians((uint8_t *)value, 8);
+    uint8_t *data = buff->data + buff->pos;
+
+    uint64_t temp = 0;
+    for (size_t i = 0; i < 8; ++i)
+        temp = (temp << 8) | data[i];
+
+    memcpy(value, &temp, 8);
 
     buff->pos += 8;
     return HAT_SBS_SUCCESS;

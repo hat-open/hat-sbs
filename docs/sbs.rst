@@ -77,6 +77,28 @@ definition is written as ``<new_type>(<t1> <t2> ...) = <other_type>`` where:
   omitted. If user defined type is not parametric data type, parenthesis
   should be omitted.
 
+Names must be unique within their scope:
+
+* module names within set of modules used together
+* type names within single module
+* entry names within single ``Record`` or ``Choice`` definition
+* argument names within single type definition
+
+Names of builtin data types (``None``, ``Boolean``, ``Integer``, ``Float``,
+``String``, ``Bytes``, ``Array``, ``Record``, ``Choice`` and ``Optional``)
+are reserved and can not be used as names of user-defined types or
+argument names.
+
+Type definitions can be recursive, as long as each recursive reference is
+contained in ``Array``, ``Record`` or ``Choice`` definition. Type defined
+only as reference to itself (directly or through other type references)
+is not valid. Example of recursive type::
+
+    Tree = Choice {
+        leaf: Integer
+        node: Array(Tree)
+    }
+
 
 Data types
 ----------
@@ -95,7 +117,9 @@ Builtin data types include:
 
   * ``Integer``
 
-    Unconstrained signed integer value.
+    Unconstrained signed integer value. Implementations may limit range of
+    supported values (e.g. to 64-bit signed integers), in which case values
+    outside of supported range must be rejected during encoding and decoding.
 
   * ``Float``
 
@@ -191,6 +215,13 @@ PEG grammar
 Data encoding
 -------------
 
+Encoded data contains only values without any type information - same
+schema type is required for encoding and decoding. Encoding of each value
+is self-delimiting (decoder can determine where encoded value ends without
+additional information). Data following encoded value is not part of that
+value and decoders do not consume it.
+
+
 None
 ''''
 
@@ -218,7 +249,7 @@ encoded two's complement binary representation of integer value.
     |        0        |       |        m        |
     | 7 6 5 4 3 2 1 0 |       | 7 6 5 4 3 2 1 0 |
     +-----------------+  ...  +-----------------+
-    | 0 xn ... x(n-7) |       | 1   x6 ... x0   |
+    | 0 xn ... x(n-6) |       | 1   x6 ... x0   |
     +-----------------+-------+-----------------+
 
 
@@ -226,7 +257,7 @@ Float
 '''''
 
 Floating point values are encoded according to IEEE 754 binary64 (double
-precision) format.
+precision) format with big-endian byte order.
 
 
 Bytes
